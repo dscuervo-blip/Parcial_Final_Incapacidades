@@ -61,6 +61,97 @@ class IncapacidadController extends Controller
     }
 
     /**
+     * PUT /incapacidades/{id}
+     * Edita fechas, tipo, diagnóstico, entidad médica y observaciones. El empleado no se cambia.
+     * Las incapacidades rechazadas o finalizadas ya no se pueden editar.
+     */
+    public function update(Request $request, Response $response, array $args): Response
+    {
+        $incapacidad = Incapacidad::find((int) $args['id']);
+
+        if ($incapacidad === null) {
+            return $this->json($response, false, 'La incapacidad no existe.', null, 404);
+        }
+
+        if ($incapacidad->estaCerrada()) {
+            return $this->json($response, false, "No se puede editar una incapacidad {$incapacidad->estado}.", null, 409);
+        }
+
+        $datos = $this->limpiar((array) ($request->getParsedBody() ?? []));
+        $datos['empleado_id'] = (string) $incapacidad->empleado_id;
+
+        $errores = $this->validar($datos, $incapacidad->id);
+        if ($errores !== []) {
+            return $this->json($response, false, 'Revise los datos del formulario.', ['errores' => $errores], 422);
+        }
+
+        $incapacidad->update($datos + [
+            'dias_incapacidad' => Incapacidad::calcularDias($datos['fecha_inicio'], $datos['fecha_fin']),
+        ]);
+
+        return $this->json($response, true, 'Incapacidad actualizada correctamente.', $this->conEmpleado(collect([$incapacidad->fresh()]))[0]);
+    }
+
+    /**
+     * PATCH /incapacidades/{id}/estado
+     * Cambia el estado siguiendo el flujo permitido. Cuerpo: {"estado": "en_revision"}
+     */
+    public function cambiarEstado(Request $request, Response $response, array $args): Response
+    {
+        $estado = trim((string) (((array) ($request->getParsedBody() ?? []))['estado'] ?? ''));
+
+        return $this->aplicarEstado($response, (int) $args['id'], $estado);
+    }
+
+    /**
+     * PATCH /incapacidades/{id}/finalizar
+     * Finaliza una incapacidad aprobada.
+     */
+    public function finalizar(Request $request, Response $response, array $args): Response
+    {
+        return $this->aplicarEstado($response, (int) $args['id'], 'finalizada');
+    }
+
+    private function aplicarEstado(Response $response, int $id, string $estado): Response
+    {
+        $incapacidad = Incapacidad::find($id);
+
+        if ($incapacidad === null) {
+            return $this->json($response, false, 'La incapacidad no existe.', null, 404);
+        }
+
+        if (!array_key_exists($estado, Incapacidad::ESTADOS)) {
+            return $this->json($response, false, 'Revise los datos enviados.', [
+                'errores' => ['estado' => 'El estado no es válido.'],
+            ], 422);
+        }
+
+        if ($incapacidad->estado === $estado) {
+            return $this->json($response, false, 'La incapacidad ya se encuentra en estado "' . Incapacidad::ESTADOS[$estado] . '".', null, 409);
+        }
+
+        if (!$incapacidad->puedePasarA($estado)) {
+            $permitidos = array_map(fn (string $e): string => Incapacidad::ESTADOS[$e], $incapacidad->estadosSiguientes());
+            $mensaje = sprintf(
+                'No se puede pasar de "%s" a "%s". %s',
+                Incapacidad::ESTADOS[$incapacidad->estado],
+                Incapacidad::ESTADOS[$estado],
+                $permitidos === [] ? 'La incapacidad ya está cerrada.' : 'Estados permitidos: ' . implode(', ', $permitidos) . '.'
+            );
+
+            return $this->json($response, false, $mensaje, ['estados_permitidos' => $incapacidad->estadosSiguientes()], 409);
+        }
+
+        $incapacidad->update(['estado' => $estado]);
+
+        $mensaje = $estado === 'finalizada'
+            ? 'Incapacidad finalizada correctamente.'
+            : 'Estado actualizado a "' . Incapacidad::ESTADOS[$estado] . '".';
+
+        return $this->json($response, true, $mensaje, $this->conEmpleado(collect([$incapacidad->fresh()]))[0]);
+    }
+
+    /**
      * Toma solo los campos permitidos y les quita espacios sobrantes.
      */
     private function limpiar(array $entrada): array
@@ -108,7 +199,8 @@ class IncapacidadController extends Controller
 
                 if ($empleado === null) {
                     $errores['empleado_id'] = 'El empleado no existe.';
-                } elseif ($empleado->estado !== 'activo') {
+                } elseif ($idActual === null && $empleado->estado !== 'activo') {
+                    // Solo se exige al registrar: una incapacidad existente se puede corregir aunque el empleado ya esté inactivo.
                     $errores['empleado_id'] = 'El empleado está inactivo; no se le pueden registrar incapacidades.';
                 }
             }

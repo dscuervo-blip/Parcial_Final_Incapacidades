@@ -86,6 +86,9 @@ Requieren token de un usuario con rol `administrador` o `gestion_humana`.
 | GET | `/incapacidades/catalogos` | Tipos y estados permitidos, para llenar filtros y formularios. |
 | GET | `/incapacidades/{id}` | Detalle de una incapacidad. 404 si no existe. |
 | POST | `/incapacidades` | Registra una incapacidad. Responde 201. Siempre inicia en estado `registrada`. |
+| PUT | `/incapacidades/{id}` | Edita fechas, tipo, diagnóstico, entidad médica y observaciones (el empleado no se cambia). Recalcula los días. 409 si está rechazada o finalizada. |
+| PATCH | `/incapacidades/{id}/estado` | Cambia el estado según el flujo permitido. Cuerpo: `{"estado": "en_revision"}`. |
+| PATCH | `/incapacidades/{id}/finalizar` | Finaliza una incapacidad aprobada. |
 
 Filtros opcionales de `GET /incapacidades`:
 
@@ -121,3 +124,14 @@ Validaciones:
 - `dias_incapacidad` se calcula automáticamente contando el día inicial y el final (del 01/06 al 05/06 = 5 días).
 
 Los errores se devuelven con código 422 y el detalle por campo en `data.errores`.
+
+Flujo de estados de una incapacidad:
+
+| Estado actual | Puede pasar a |
+|---|---|
+| `registrada` | `en_revision`, `rechazada` |
+| `en_revision` | `aprobada`, `rechazada` |
+| `aprobada` | `finalizada` |
+| `rechazada`, `finalizada` | Ninguno (estado cerrado: ya no se puede editar) |
+
+Un cambio no permitido responde 409 e indica los estados válidos en `data.estados_permitidos`. Cada incapacidad devuelta incluye `estados_siguientes`, para que el frontend muestre solo las acciones válidas.

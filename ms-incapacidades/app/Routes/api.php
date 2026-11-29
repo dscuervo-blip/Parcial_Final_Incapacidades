@@ -24,5 +24,8 @@ return function (App $app): void {
         $grupo->get('/catalogos', [IncapacidadController::class, 'catalogos']);
         $grupo->get('/{id:[0-9]+}', [IncapacidadController::class, 'show']);
         $grupo->post('', [IncapacidadController::class, 'store']);
+        $grupo->put('/{id:[0-9]+}', [IncapacidadController::class, 'update']);
+        $grupo->patch('/{id:[0-9]+}/estado', [IncapacidadController::class, 'cambiarEstado']);
+        $grupo->patch('/{id:[0-9]+}/finalizar', [IncapacidadController::class, 'finalizar']);
     })->add(new AuthMiddleware(['administrador', 'gestion_humana']));
 };

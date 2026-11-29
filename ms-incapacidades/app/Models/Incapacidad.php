@@ -24,7 +24,44 @@ class Incapacidad extends Model
         'finalizada'  => 'Finalizada',
     ];
 
+    /**
+     * Flujo de estados: a qué estados se puede pasar desde cada uno.
+     * Rechazada y finalizada son estados cerrados.
+     */
+    public const TRANSICIONES = [
+        'registrada'  => ['en_revision', 'rechazada'],
+        'en_revision' => ['aprobada', 'rechazada'],
+        'aprobada'    => ['finalizada'],
+        'rechazada'   => [],
+        'finalizada'  => [],
+    ];
+
     protected $table = 'incapacidades';
+
+    /** @return string[] */
+    public function estadosSiguientes(): array
+    {
+        return self::TRANSICIONES[$this->estado] ?? [];
+    }
+
+    public function puedePasarA(string $estado): bool
+    {
+        return in_array($estado, $this->estadosSiguientes(), true);
+    }
+
+    public function estaCerrada(): bool
+    {
+        return $this->estadosSiguientes() === [];
+    }
+
+    /**
+     * Cada incapacidad incluye los estados a los que puede pasar, para que el frontend
+     * muestre solo las acciones válidas.
+     */
+    public function toArray(): array
+    {
+        return parent::toArray() + ['estados_siguientes' => $this->estadosSiguientes()];
+    }
 
     protected $fillable = ['empleado_id', 'fecha_inicio', 'fecha_fin', 'tipo', 'diagnostico_general', 'entidad_medica', 'observaciones', 'dias_incapacidad', 'estado'];
 
