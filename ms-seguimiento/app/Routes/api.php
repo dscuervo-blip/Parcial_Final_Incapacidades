@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Controllers\HomeController;
+use App\Controllers\SeguimientoController;
 use App\Controllers\SesionController;
 use App\Middleware\AuthMiddleware;
 use Slim\App;
@@ -16,4 +17,9 @@ return function (App $app): void {
     $app->group('', function (RouteCollectorProxy $grupo): void {
         $grupo->get('/sesion', [SesionController::class, 'actual']);
     })->add(new AuthMiddleware());
+
+    // Seguimiento de incapacidades: solo administrador y gestión humana
+    $app->group('/seguimientos', function (RouteCollectorProxy $grupo): void {
+        $grupo->post('', [SeguimientoController::class, 'store']);
+    })->add(new AuthMiddleware(['administrador', 'gestion_humana']));
 };

@@ -135,3 +135,33 @@ Flujo de estados de una incapacidad:
 | `rechazada`, `finalizada` | Ninguno (estado cerrado: ya no se puede editar) |
 
 Un cambio no permitido responde 409 e indica los estados válidos en `data.estados_permitidos`. Cada incapacidad devuelta incluye `estados_siguientes`, para que el frontend muestre solo las acciones válidas.
+
+### ms-seguimiento (puerto 8004)
+
+Requieren token de un usuario con rol `administrador` o `gestion_humana`.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/seguimientos` | Registra un seguimiento de una incapacidad. Responde 201. |
+
+Cuerpo de `POST /seguimientos` (JSON):
+
+```json
+{
+  "incapacidad_id": 2, "fecha": "2026-06-09",
+  "comentario": "Soportes validados, se aprueba", "estado": "aprobada",
+  "usuario_responsable": "admin"
+}
+```
+
+Validaciones:
+
+- `incapacidad_id`, `comentario` (mínimo 5 caracteres) y `estado` son obligatorios.
+- La incapacidad debe existir.
+- `fecha` es opcional (por defecto, hoy); debe ser válida y no futura.
+- `usuario_responsable` es opcional (por defecto, el usuario de la sesión); debe existir y estar activo en ms-auth.
+- El estado debe ser el estado actual de la incapacidad (seguimiento solo de comentario) o uno de los estados a los que puede pasar según el flujo.
+
+La respuesta incluye `estado_anterior` y `cambia_estado`. Si `cambia_estado` es `true`, el frontend actualiza el estado de la incapacidad llamando a `PATCH /incapacidades/{id}/estado` (o `/finalizar`) de ms-incapacidades, porque los microservicios no se comunican entre sí.
+
+ms-seguimiento consulta en **solo lectura** la BD de ms-incapacidades (conexión `incapacidades`, variables `INCAPACIDADES_DB_*`) para validar la incapacidad, y la de ms-auth para validar el usuario responsable.

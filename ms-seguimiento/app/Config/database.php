@@ -10,7 +10,10 @@ use Illuminate\Database\Capsule\Manager as Capsule;
  *
  * - "default": base de datos propia del microservicio.
  * - "auth":    conexión de SOLO LECTURA a la BD de ms-auth, usada únicamente
- *              por AuthMiddleware para validar el token y la sesión activa.
+ *              por AuthMiddleware para validar el token y la sesión activa
+ *              (y para comprobar que el usuario responsable exista).
+ * - "incapacidades": conexión de SOLO LECTURA a la BD de ms-incapacidades, para
+ *              comprobar que la incapacidad exista y conocer su estado actual.
  */
 $capsule = new Capsule();
 
@@ -36,6 +39,14 @@ $capsule->addConnection($comunes + [
     'username' => $_ENV['AUTH_DB_USERNAME'] ?? 'root',
     'password' => $_ENV['AUTH_DB_PASSWORD'] ?? '',
 ], 'auth');
+
+$capsule->addConnection($comunes + [
+    'host'     => $_ENV['INCAPACIDADES_DB_HOST'] ?? '127.0.0.1',
+    'port'     => $_ENV['INCAPACIDADES_DB_PORT'] ?? '3306',
+    'database' => $_ENV['INCAPACIDADES_DB_DATABASE'] ?? 'ms-incapacidades',
+    'username' => $_ENV['INCAPACIDADES_DB_USERNAME'] ?? 'root',
+    'password' => $_ENV['INCAPACIDADES_DB_PASSWORD'] ?? '',
+], 'incapacidades');
 
 $capsule->setAsGlobal();
 $capsule->bootEloquent();
