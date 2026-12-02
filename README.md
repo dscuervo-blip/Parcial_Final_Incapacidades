@@ -9,14 +9,41 @@ Backend del Sistema Web de Gestión de Incapacidades Médicas, construido con mi
 | ms-incapacidades | 8003 | ms-incapacidades | Gestión de incapacidades |
 | ms-seguimiento | 8004 | ms-seguimiento | Seguimiento y trazabilidad |
 
+El frontend está en un repositorio aparte: `frontend-incapacidades`.
+
+## Requisitos
+
+- PHP 8.1 o superior con la extensión `pdo_mysql`.
+- Composer 2.
+- MySQL / MariaDB (por ejemplo, XAMPP) con las bases de datos `ms-auth`, `ms-empleados`, `ms-incapacidades` y `ms-seguimiento` ya creadas. Este proyecto **no** crea ni modifica la estructura de las bases de datos.
+
+## Estructura
+
+Cada microservicio sigue el patrón MVC:
+
+```
+ms-xxx/
+├── app/
+│   ├── Config/database.php    # Conexiones Eloquent (propia + solo lectura)
+│   ├── Controllers/           # Lógica de cada endpoint y validaciones
+│   ├── Middleware/            # Auth (token), CORS, JSON inválido, errores en JSON
+│   ├── Models/                # Modelos Eloquent
+│   └── Routes/api.php         # Rutas del servicio
+├── public/index.php           # Punto de entrada (Slim)
+├── composer.json
+└── .env.example               # Variables de entorno de ejemplo
+```
+
 ## Instalación
 
-En cada microservicio:
+En cada microservicio (`ms-auth`, `ms-empleados`, `ms-incapacidades`, `ms-seguimiento`):
 
 ```bash
 composer install
 cp .env.example .env
 ```
+
+Revise en cada `.env` los datos de conexión (`DB_*`, `AUTH_DB_*` y, según el servicio, `EMPLEADOS_DB_*` o `INCAPACIDADES_DB_*`). Por defecto apuntan a MySQL en `127.0.0.1:3306` con usuario `root` sin contraseña.
 
 ## Ejecución
 
@@ -29,22 +56,61 @@ php -S 127.0.0.1:8003 -t ms-incapacidades/public
 php -S 127.0.0.1:8004 -t ms-seguimiento/public
 ```
 
-`GET /` en cada servicio indica si está funcionando y si conecta a su base de datos.
+`GET /` en cada servicio indica si está funcionando y si conecta a su base de datos. Se recomienda `127.0.0.1` en lugar de `localhost`: en Windows, `localhost` puede resolver primero a IPv6 y cada petición tarda unos segundos más.
 
 ## Autenticación
 
-1. `POST /login` en ms-auth devuelve un token y marca `sesion_activa = 1`.
+1. `POST /login` en ms-auth valida usuario (o correo) y contraseña, genera un token aleatorio y marca `sesion_activa = 1`.
 2. Las rutas protegidas exigen el header `Authorization: Bearer <token>`.
-3. `AuthMiddleware` (presente en los 4 servicios) valida que el token exista, que la sesión esté activa y que el usuario esté activo. Puede restringir por rol: `new AuthMiddleware(['administrador'])`.
-4. `POST /logout` invalida el token.
+3. `AuthMiddleware` (presente en los 4 servicios) valida que el token exista, que la sesión esté activa y que el usuario esté activo. También restringe por rol: los módulos de empleados, incapacidades y seguimiento solo admiten `administrador` y `gestion_humana`.
+4. `POST /logout` borra el token y marca `sesion_activa = 0`; desde ese momento el token es rechazado en los 4 servicios.
 
-Los microservicios no se comunican entre sí. Para validar el token, cada uno abre una conexión **de solo lectura** (`auth`, variables `AUTH_DB_*` del `.env`) a la base de datos de ms-auth.
+Las contraseñas se verifican con `password_verify`. Si en la base de datos hay una contraseña en texto plano (datos de ejemplo), se acepta una vez y se guarda cifrada con `password_hash`.
+
+Usuarios de los datos de ejemplo: `admin` / `admin123` (administrador) y `gestionhumana` o `gh@empresa.com` / `gh123` (gestión humana).
+
+### ms-auth (puerto 8001)
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/` | Estado del servicio y de la conexión a la base de datos. |
+| POST | `/login` | Inicia sesión. Cuerpo: `{"usuario": "admin", "contrasena": "admin123"}` (en `usuario` también se acepta el correo). Devuelve `data.token` y los datos del usuario. 401 si las credenciales son incorrectas, 403 si el usuario está inactivo. |
+| POST | `/logout` | Cierra la sesión del token enviado. |
+| GET | `/sesion` | Datos del usuario de la sesión actual (requiere token). |
+
+`GET /sesion` existe en los 4 servicios: sirve para comprobar que cada uno reconoce el token.
+
+## Comunicación entre microservicios
+
+Los microservicios **no** se llaman entre sí (no hay peticiones HTTP entre ellos, API gateway ni colas). Cuando un servicio necesita un dato de otro, abre una conexión Eloquent **de solo lectura** a la base de datos correspondiente; los modelos de esas conexiones lanzan una excepción si se intenta guardar o borrar.
+
+| Servicio | Lee (solo lectura) | Para qué |
+|---|---|---|
+| Los 4 | `ms-auth` | Validar el token y la sesión. |
+| ms-incapacidades | `ms-empleados` | Comprobar que el empleado exista y esté activo; mostrar su nombre y buscar por él. |
+| ms-seguimiento | `ms-incapacidades`, `ms-auth` | Comprobar que la incapacidad exista y su estado; validar el usuario responsable. |
+
+Cuando un seguimiento cambia el estado de una incapacidad, es el **frontend** quien actualiza ese estado en ms-incapacidades.
+
+## Respuestas y códigos HTTP
 
 Todas las respuestas, incluidos los errores, usan el formato:
 
 ```json
 { "ok": true, "mensaje": "Texto descriptivo", "data": {} }
 ```
+
+| Código | Cuándo |
+|---|---|
+| 200 / 201 | Operación correcta / registro creado. |
+| 400 | El cuerpo enviado no es un JSON válido. |
+| 401 | Falta el token, o la sesión no es válida o expiró. |
+| 403 | El rol del usuario no tiene permiso, o el usuario está inactivo (login). |
+| 404 | El registro o la ruta no existe. |
+| 405 | Método HTTP no permitido para la ruta. |
+| 409 | Conflicto: cambio de estado no permitido, registro cerrado o duplicado. |
+| 422 | Errores de validación; el detalle por campo está en `data.errores`. |
+| 500 | Error interno o de base de datos. |
 
 ## Endpoints
 

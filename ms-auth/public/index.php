@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Middleware\CorsMiddleware;
 use App\Middleware\JsonErrorRenderer;
+use App\Middleware\JsonInvalidoMiddleware;
 use Dotenv\Dotenv;
 use Slim\Factory\AppFactory;
 
@@ -24,6 +25,7 @@ require __DIR__ . '/../app/Config/database.php';
 $app = AppFactory::create();
 
 $app->addBodyParsingMiddleware();
+$app->add(new JsonInvalidoMiddleware()); // JSON mal formado -> 400
 $app->addRoutingMiddleware();
 
 $debug = filter_var($_ENV['APP_DEBUG'] ?? false, FILTER_VALIDATE_BOOLEAN);
