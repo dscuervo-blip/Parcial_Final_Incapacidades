@@ -20,6 +20,8 @@ return function (App $app): void {
 
     // Seguimiento de incapacidades: solo administrador y gestión humana
     $app->group('/seguimientos', function (RouteCollectorProxy $grupo): void {
+        $grupo->get('', [SeguimientoController::class, 'index']);
+        $grupo->get('/incapacidad/{id:[0-9]+}', [SeguimientoController::class, 'historial']);
         $grupo->post('', [SeguimientoController::class, 'store']);
     })->add(new AuthMiddleware(['administrador', 'gestion_humana']));
 };

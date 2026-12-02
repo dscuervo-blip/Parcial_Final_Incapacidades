@@ -142,7 +142,11 @@ Requieren token de un usuario con rol `administrador` o `gestion_humana`.
 
 | Método | Ruta | Descripción |
 |---|---|---|
+| GET | `/seguimientos` | Lista general (los más recientes primero). Filtros opcionales: `incapacidad_id`, `estado`, `usuario` (coincidencia parcial), `fecha_desde`, `fecha_hasta`. |
+| GET | `/seguimientos/incapacidad/{id}` | Historial de una incapacidad en orden cronológico. 404 si la incapacidad no existe. |
 | POST | `/seguimientos` | Registra un seguimiento de una incapacidad. Responde 201. |
+
+En el historial, cada seguimiento incluye `responsable_nombre` (nombre del usuario, leído de ms-auth), `estado_anterior` y `cambio_estado` (si cambió el estado respecto al seguimiento anterior). También se devuelve el estado actual de la incapacidad en `data.incapacidad`.
 
 Cuerpo de `POST /seguimientos` (JSON):
 
