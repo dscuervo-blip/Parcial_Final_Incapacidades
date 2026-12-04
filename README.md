@@ -13,7 +13,7 @@ El frontend está en un repositorio aparte: `frontend-incapacidades`.
 
 ## Requisitos
 
-- PHP 8.1 o superior con la extensión `pdo_mysql`.
+- PHP 8.0.2 o superior (probado con 8.0.30 y 8.2) con la extensión `pdo_mysql`. Se usa Eloquent 9, compatible con PHP 8.0.
 - Composer 2.
 - MySQL / MariaDB (por ejemplo, XAMPP) con las bases de datos `ms-auth`, `ms-empleados`, `ms-incapacidades` y `ms-seguimiento` ya creadas. Este proyecto **no** crea ni modifica la estructura de las bases de datos.
 

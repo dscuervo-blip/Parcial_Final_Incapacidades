@@ -3,10 +3,10 @@
     "description": "Microservicio: Seguimiento de incapacidades",
     "type": "project",
     "require": {
-        "php": ">=8.1",
+        "php": ">=8.0.2",
         "slim/slim": "^4.14",
         "slim/psr7": "^1.7",
-        "illuminate/database": "^10.0",
+        "illuminate/database": "^9.52",
         "vlucas/phpdotenv": "^5.6"
     },
     "autoload": {
@@ -16,6 +16,9 @@
     },
     "config": {
         "optimize-autoloader": true,
-        "sort-packages": true
+        "sort-packages": true,
+        "platform": {
+            "php": "8.0.30"
+        }
     }
 }
